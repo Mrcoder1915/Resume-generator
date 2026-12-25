@@ -1,20 +1,11 @@
-const jwt = require("jsonwebtoken")
-require("dotenv").config()
+require("../config/env");
+const { readToken } = require("../utils/jsonWebToken");
 
-const verifyToken = (req,res,next) => {
-    const token = req.cookies.accessToken
-    if(!token) return res.status(401).json({message: "token expired"})
+const verifyToken = (req, res, next) => {
+    const user = readToken(req.cookies?.accessToken, process.env.ACCESS_TOKEN_SECRET);
+    if (!user) return res.status(401).json({ message: "Please sign in." });
+    req.user = user;
+    next();
+};
 
-    jwt.verify(token, process.env.ACCESS_TOKEN_SECRET, (err,result) => {
-        console.log(token)
-        console.log("verify token role: ",result)
-        if(err) return res.status(401).json({message: "invalid token"})
-        
-        req.user = result
-        next()
-    })
-}
-
-module.exports = {
-    verifyToken
-}
+module.exports = { verifyToken };

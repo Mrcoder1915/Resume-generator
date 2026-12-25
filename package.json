@@ -1,0 +1,12 @@
+{
+  "name": "plainfit",
+  "private": true,
+  "scripts": {
+    "setup": "npm install --prefix Backend && npm install --prefix Frontend && npm run setup --prefix Backend",
+    "dev": "node scripts/dev.js",
+    "build": "npm run build --prefix Frontend",
+    "start": "npm start --prefix Backend",
+    "test": "npm test --prefix Backend && npm test --prefix Frontend",
+    "lint": "npm run lint --prefix Frontend"
+  }
+}

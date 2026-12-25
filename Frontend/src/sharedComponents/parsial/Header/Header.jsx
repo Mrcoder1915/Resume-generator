@@ -1,23 +1,20 @@
-import React from 'react'
-import { Link } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
+import { useAuth } from '../../../lib/authContext'
+
+const tab = ({ isActive }) => (isActive ? 'text-cobalt' : 'text-muted hover:text-ink')
 
 const Header = () => {
-  const user = true
+  const { user } = useAuth()
   return (
-    <div className='fixed top-0 left-0 w-[100%] h-[80px] py-2.5 px-5 flex-aligncenter bg-secondary' >
-        <header className='flex-between w-[100%]'>
-            <div className="log">Logo</div>
-            <ul className='flex gap-10'>
-               {user? (<> <li><Link to = "/">Home</Link></li>
-                <li><Link to = "/CreatedResume">Generate</Link></li>
-                <li>My resume</li>
-                </>): <>
-                  <li><Link to = "/">Home</Link></li>
-                </>}
-                <li><Link to = "/SignUp">Sign Up</Link></li>
-            </ul>
-        </header>
-    </div>
+    <header className="no-print flex h-14 items-center justify-between border-b border-line bg-white px-4 sm:px-6">
+      <Link to="/" className="font-display text-xl font-extrabold">
+        Plain<span className="bg-lime px-0.5">fit</span>
+      </Link>
+      <nav className="flex items-center gap-4 text-sm font-medium">
+        <NavLink to="/CreatedResume" className={tab}>My resumes</NavLink>
+        <NavLink to="/account" className={tab}>{user ? user.userName : 'Sign in'}</NavLink>
+      </nav>
+    </header>
   )
 }
 

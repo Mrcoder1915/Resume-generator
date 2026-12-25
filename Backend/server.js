@@ -1,18 +1,12 @@
-const express = require("express");
-const cors = require("cors");
-const cookieParser = require("cookie-parser");
-const Auth = require("./Routes/Auth")
-const Post = require("./Routes/PostRoutes")
+const { host, port } = require("./config/env");
+const app = require("./app");
+const { provider } = require("./services/ai");
 
-const app = express();
-app.use(express.json())
-app.use(cookieParser());
-app.use(cors({origin: "http://localhost:5173", credentials: true, methods: ["GET", "POST", "PUT", "DELETE"]}))
+if (!process.env.ACCESS_TOKEN_SECRET || !process.env.REFRESH_TOKEN_SECRET) {
+    console.log("Token secrets are missing. Run `npm run setup` first.");
+    process.exit(1);
+}
 
-app.use("/ResumeGenerator", Auth)
-app.use("/ResumeGenerator", Post)
-
-
-app.listen(3001, () => {
-    console.log("Server is running on port 3001");
+app.listen(port, host, () => {
+    console.log(`Server is running on http://${host}:${port} (AI: ${provider()})`);
 })

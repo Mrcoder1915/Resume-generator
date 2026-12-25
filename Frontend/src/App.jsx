@@ -1,28 +1,26 @@
-import './App.css'
-import { useEffect } from 'react'
-import {BrowserRouter , Route , Routes} from 'react-router-dom'
-import ProtectedRoutes from './components/protectedRoute/ProtectedRoutes'
-import SignUp from './pages/signUpPage/SignUp'
-import Home from './pages/homePages/Home'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import AuthProvider from './lib/AuthProvider'
 import RootLayout from './sharedComponents/layouts/Root-Layout'
+import Home from './pages/homePages/Home'
+import Account from './pages/Account/Account'
 import CreatedResume from './pages/CreatedResume/CreatedResume'
 import GenerateResume from './pages/GenerateResume/GenerateResume'
-import Api from './axios/Api'
 
 function App() {
   return (
+    <AuthProvider>
       <BrowserRouter>
-          <Routes>
-            <Route element = {<RootLayout />}>
-              <Route path = "/" element = {<Home />}/>
-              <Route path = "/SignUp" element = {<SignUp />}/>
-                <Route element = {<ProtectedRoutes />} >
-                    <Route path='/CreatedResume' element = {<CreatedResume />} />
-                    <Route path='/GenerateResume/:id' element = {<GenerateResume />} />
-                </Route>
-            </Route>
-          </Routes>
+        <Routes>
+          <Route element={<RootLayout />}>
+            <Route path="/" element={<Home />} />
+            <Route path="/account" element={<Account />} />
+            <Route path="/CreatedResume" element={<CreatedResume />} />
+            <Route path="/GenerateResume/:id" element={<GenerateResume />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
+        </Routes>
       </BrowserRouter>
+    </AuthProvider>
   )
 }
 

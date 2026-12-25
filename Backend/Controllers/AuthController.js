@@ -1,81 +1,66 @@
 const bcrypt = require("bcryptjs");
-const jwt = require("jsonwebtoken");
 const connection = require("../config/connection");
-const {generateAccessToken, generateRefreshToken} = require("../utils/jsonWebToken")
+const { setAccessCookie, setSessionCookies, readToken, cookieOptions } = require("../utils/jsonWebToken");
 
-const register = async (req, res)  => {
-    const {email , password, userName, role} = req.body;
+const publicUser = ({ id, userName, Role }) => ({ id, userName, Role });
+const clean = (value) => (typeof value === "string" ? value.trim() : "");
 
-    try{
-        const query1 = `SELECT Email FROM userdb WHERE Email = ?`;
-        const result = await connection(query1, [email])
+const register = async (req, res) => {
+    const email = clean(req.body?.email).toLowerCase();
+    const userName = clean(req.body?.userName);
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
 
-        if(result.length > 0) return res.status(400).json({message: "Invalid Email"})
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 190) return res.status(400).json({ message: "Enter a valid email." });
+    if (!userName || userName.length > 100) return res.status(400).json({ message: "Enter your name." });
+    // bcrypt only reads the first 72 bytes.
+    if (password.length < 8 || Buffer.byteLength(password) > 72) return res.status(400).json({ message: "Use a password of 8 to 72 characters." });
 
-        const hashedPassword = await bcrypt.hash(password, 10);
+    const existing = await connection("SELECT user_Id FROM userdb WHERE Email = ?", [email]);
+    if (existing.length) return res.status(409).json({ message: "That email is already registered. Sign in instead." });
 
-        const query2 = `INSERT INTO userdb (Email, Password, user_name, Role) VALUES (?,?,?,?)`;
+    const role = "User"; // never trust a client-supplied role
+    const hash = await bcrypt.hash(password, 10);
+    const result = await connection("INSERT INTO userdb (Email, Password, user_name, Role) VALUES (?,?,?,?)", [email, hash, userName, role]);
 
-        await connection(query2, [email, hashedPassword, userName, role]);
-    
-        return  res.status(201).json({message: "User Register Succcesfully!"});
-    }catch(err){
-        console.log("Error: ", err);
-    } 
+    const user = { id: result.insertId, userName, Role: role };
+    setSessionCookies(res, user);
+    res.status(201).json({ user: publicUser(user) });
 };
 
 const login = async (req, res) => {
-    const {email, password} =  req.body;
-    try{
-        const query = `SELECT * FROM userdb WHERE Email = ?`;
-        const result = await connection(query, [email]);
+    const email = clean(req.body?.email).toLowerCase();
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
 
-        if(result.length === 0) return res.status(400).json({message: "User not Found"});
+    const [row] = await connection("SELECT * FROM userdb WHERE Email = ?", [email]);
+    // Same answer for unknown email and wrong password.
+    if (!row || !(await bcrypt.compare(password, row.Password))) return res.status(401).json({ message: "Wrong email or password." });
 
-        const user = result[0];
-        const checkPassword = await bcrypt.compare(password, user.Password);
+    const user = { id: row.user_Id, userName: row.user_name, Role: row.Role };
+    setSessionCookies(res, user);
+    res.json({ user: publicUser(user) });
+};
 
-        if(!checkPassword) return res.status(401).json({message : "Invalid Credentials"});
-
-        const accessToken = generateAccessToken({id: user.user_Id, userName: user.user_name, Role: user.Role});
-        const refreshToken = generateRefreshToken({id: user.user_Id, userName: user.user_name, Role: user.Role})
-
-        res.cookie("accessToken", accessToken, {httpOnly: true, secure: true, sameSite: "strict"});
-        res.cookie("refreshToken", refreshToken, {httpOnly: true, secure: true, sameSite: "strict"});
-        res.status(200).json({message: "Login succesfully", Role: user.Role});
-    }catch(err){
-        console.log("Error: ", err);
-        res.status(500).json({message: "Server error"});
-    } 
+const refreshUser = (req, res) => {
+    const user = readToken(req.cookies?.refreshToken, process.env.REFRESH_TOKEN_SECRET);
+    if (user) setAccessCookie(res, user);
+    return user;
 };
 
 const refreshingToken = (req, res) => {
-    console.log("refresh token api hit")
-    const refreshToken = req.cookies?.refreshToken;
-    console.log("cookies", refreshToken)
+    if (!refreshUser(req, res)) return res.status(401).json({ message: "Please sign in again." });
+    res.status(201).json({ message: "Access token created" });
+};
 
-    
-    if(!refreshToken) return res.status(401).json({message: "expired token"})
-    
-    jwt.verify(refreshToken, process.env.REFRESH_TOKEN_SECRET, (err,result) => {
-        if(err) return res.status(401).json({message: "Invalid token"})
-        const newToken = generateAccessToken({id: result.user_Id, userName: result.user_name, Role: result.Role})
-        res.cookie("accessToken", newToken,{secure: true, sameSite: "strict"});
-        res.status(201).json({message: "Access Token Created"})
-    })
-}
-const protectedroutes = (req,res) => {
-    res.json({message: "authenticated"})
-}
-const logout = (req,res) => {
-    res.clearCookie("accessToken");
-    res.clearCookie("refreshToken");
-    res.json({message: "LOgout"})
-}
-module.exports = {
-    register,
-    login,
-    refreshingToken,
-    logout,
-    protectedroutes,
-}
+// Who is signed in, if anyone. Always 200 so guests do not see errors.
+const session = (req, res) => {
+    const user = readToken(req.cookies?.accessToken, process.env.ACCESS_TOKEN_SECRET) || refreshUser(req, res);
+    res.json({ user: user ? publicUser(user) : null });
+};
+
+const logout = (req, res) => {
+    res.clearCookie("accessToken", cookieOptions);
+    res.clearCookie("refreshToken", cookieOptions);
+    res.json({ message: "Signed out" });
+};
+
+module.exports = { register, login, refreshingToken, session, logout };
